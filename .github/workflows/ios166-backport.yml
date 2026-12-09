@@ -60,9 +60,6 @@ jobs:
           xcodegen --version
           xcrun --sdk iphoneos --show-sdk-version
 
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: termoso-ios166-backport
 
       - name: Build Rust core and Swift package for device and simulator
         working-directory: apps/ios
