@@ -5,7 +5,7 @@ import TermosoCore
 /// is wired in this increment; the other sections show where later
 /// milestones plug in.
 struct VaultsView: View {
-    @Bindable var model: VaultsModel
+    @ObservedObject var model: VaultsModel
 
     var body: some View {
         NavigationStack {

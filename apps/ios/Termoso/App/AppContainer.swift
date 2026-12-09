@@ -1,12 +1,11 @@
 import Foundation
-import Observation
+import Combine
 import TermosoCore
 
 /// Composition root: owns the profile location, the master-key store and the
 /// opened vault. Mirrors `AppContainer` on Android.
-@Observable
 @MainActor
-final class AppContainer {
+final class AppContainer: ObservableObject {
     enum VaultState {
         /// Not opened yet, or opening failed (`error` set).
         case locked(error: String?)
@@ -19,8 +18,8 @@ final class AppContainer {
         }
     }
 
-    private(set) var vault: VaultState = .locked(error: nil)
-    private(set) var welcomeSeen: Bool
+    @Published private(set) var vault: VaultState = .locked(error: nil)
+    @Published private(set) var welcomeSeen: Bool
 
     let profileDir: URL
     let preferences: AppPreferences

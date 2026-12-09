@@ -2,16 +2,16 @@ import SwiftUI
 
 struct MainTabView: View {
     let repository: VaultRepository
-    @Environment(AppContainer.self) private var container
-    @State private var vaults: VaultsModel
-    @State private var settings: SettingsModel
-    @State private var sessions: SessionStore
+    @EnvironmentObject private var container: AppContainer
+    @StateObject private var vaults: VaultsModel
+    @StateObject private var settings: SettingsModel
+    @StateObject private var sessions: SessionStore
 
     init(repository: VaultRepository) {
         self.repository = repository
-        _vaults = State(initialValue: VaultsModel(repository: repository))
-        _settings = State(initialValue: SettingsModel(repository: repository))
-        _sessions = State(initialValue: SessionStore(repository: repository))
+        _vaults = StateObject(wrappedValue: VaultsModel(repository: repository))
+        _settings = StateObject(wrappedValue: SettingsModel(repository: repository))
+        _sessions = StateObject(wrappedValue: SessionStore(repository: repository))
     }
 
     var body: some View {
@@ -28,7 +28,7 @@ struct MainTabView: View {
                 .accessibilityIdentifier("tab.settings")
         }
         .tint(Theme.terminalKeyActive)
-        .environment(sessions)
+        .environmentObject(sessions)
         .preferredColorScheme(settings.colorScheme)
         .fullScreenCover(isPresented: $sessions.terminalPresented) {
             TerminalScreen(store: sessions, settings: settings, uiTestMode: container.uiTestMode)

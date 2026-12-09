@@ -2,8 +2,8 @@ import SwiftUI
 import TermosoCore
 
 struct SettingsView: View {
-    @Environment(AppContainer.self) private var container
-    let model: SettingsModel
+    @EnvironmentObject private var container: AppContainer
+    @ObservedObject var model: SettingsModel
 
     var body: some View {
         NavigationStack {

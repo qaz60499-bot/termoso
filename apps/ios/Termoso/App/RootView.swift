@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Locked → opening → (welcome on first run) → main shell.
 struct RootView: View {
-    @Environment(AppContainer.self) private var container
+    @EnvironmentObject private var container: AppContainer
 
     var body: some View {
         Group {

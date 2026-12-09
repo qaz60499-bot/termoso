@@ -4,10 +4,10 @@ import TermosoCore
 /// Hosts and sub-groups of one group (nil = vault root) with search and a
 /// tag filter. Tapping a host connects; long-press (or the pencil) edits.
 struct HostsView: View {
-    @Bindable var model: VaultsModel
+    @ObservedObject var model: VaultsModel
     let groupId: String?
 
-    @Environment(SessionStore.self) private var sessions
+    @EnvironmentObject private var sessions: SessionStore
     @State private var search = ""
     @State private var tagFilter: String?
     @State private var editor: HostEditorTarget?
@@ -114,7 +114,7 @@ struct HostsView: View {
         } message: {
             Text(alert ?? "")
         }
-        .onChange(of: model.error) { _, newValue in
+        .onChange(of: model.error) { newValue in
             if let newValue { alert = newValue }
         }
     }

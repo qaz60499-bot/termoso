@@ -46,8 +46,8 @@ for t in "${targets[@]}"; do
   grep -qx "$t" <<<"$installed" || rustup target add "$t"
 done
 
-# Rust's iOS targets default to a 10.x/13.x floor; match the app.
-export IPHONEOS_DEPLOYMENT_TARGET="${IPHONEOS_DEPLOYMENT_TARGET:-17.0}"
+# Rust's iOS targets default to a 10.x/13.x floor; match the iOS 16 backport.
+export IPHONEOS_DEPLOYMENT_TARGET="${IPHONEOS_DEPLOYMENT_TARGET:-16.6}"
 
 echo "==> cargo build ($profile): ${targets[*]}"
 for t in "${targets[@]}"; do

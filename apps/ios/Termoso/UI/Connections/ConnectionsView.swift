@@ -4,7 +4,7 @@ import TermosoCore
 /// Active and recently closed terminal sessions. Tapping a row brings the
 /// terminal back; closed sessions can be reopened or removed.
 struct ConnectionsView: View {
-    @Bindable var store: SessionStore
+    @ObservedObject var store: SessionStore
     @State private var newConnection = false
 
     var body: some View {
@@ -123,7 +123,7 @@ struct ConnectionsView: View {
 }
 
 struct SessionRow: View {
-    let session: TerminalSession
+    @ObservedObject var session: TerminalSession
 
     var body: some View {
         HStack(spacing: 12) {

@@ -1,15 +1,14 @@
-import Observation
+import Combine
 import SwiftUI
 import TermosoCore
 
 /// `MobileSettings` from the encrypted vault; every change is written back
 /// immediately so the Android and iOS clients share one settings shape.
-@Observable
 @MainActor
-final class SettingsModel {
+final class SettingsModel: ObservableObject {
     let repository: VaultRepository
-    private(set) var settings: MobileSettings?
-    private(set) var error: String?
+    @Published private(set) var settings: MobileSettings?
+    @Published private(set) var error: String?
 
     init(repository: VaultRepository) {
         self.repository = repository

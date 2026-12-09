@@ -16,7 +16,7 @@ enum HostEditorTarget: Identifiable, Hashable {
 /// New / edit host form over `HostDraft`. Fields the sheet does not expose
 /// (proxy, jump chain, colour scheme…) are preserved by the core on save.
 struct HostEditorView: View {
-    @Bindable var model: VaultsModel
+    @ObservedObject var model: VaultsModel
     let target: HostEditorTarget
 
     @Environment(\.dismiss) private var dismiss
@@ -41,7 +41,7 @@ struct HostEditorView: View {
                 if let draft {
                     form(draft)
                 } else if let error {
-                    ContentUnavailableView(error, systemImage: "exclamationmark.triangle")
+                    UnavailableStateView(title: error, systemImage: "exclamationmark.triangle")
                 } else {
                     ProgressView()
                 }

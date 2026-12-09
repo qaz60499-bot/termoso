@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import TermosoCore
 
@@ -19,9 +20,8 @@ enum SessionOrigin: Hashable {
 
 /// One terminal session as the UI sees it. All mutation happens on the main
 /// actor; the Rust `SshSession` behind `handle` is thread-safe.
-@Observable
 @MainActor
-final class TerminalSession: Identifiable {
+final class TerminalSession: ObservableObject, Identifiable {
     struct PendingPrompt: Identifiable, Equatable {
         let id: UInt64
         let request: PromptRequest
@@ -31,16 +31,16 @@ final class TerminalSession: Identifiable {
     let origin: SessionOrigin
     let startedAt = Date()
 
-    private(set) var handle: SshSession?
-    var title: String
-    var state: SessionState = .connecting(detail: "Starting…", stage: .connecting, hop: nil)
+    @Published private(set) var handle: SshSession?
+    @Published var title: String
+    @Published var state: SessionState = .connecting(detail: "Starting…", stage: .connecting, hop: nil)
     /// Bumped by the core whenever the grid changed; the terminal view
     /// re-reads `frame()` on the next display cycle.
-    var frameTick = 0
-    var prompt: PendingPrompt?
-    var osName: String?
-    var bellTick = 0
-    var lastClipboard: String?
+    @Published var frameTick = 0
+    @Published var prompt: PendingPrompt?
+    @Published var osName: String?
+    @Published var bellTick = 0
+    @Published var lastClipboard: String?
 
     init(origin: SessionOrigin) {
         self.origin = origin
@@ -199,15 +199,15 @@ final class SessionBridge: SessionListener, @unchecked Sendable {
 /// All live terminal sessions of the opened profile. Sessions stay listed
 /// after they close so the Connections tab can show why and offer reopen;
 /// `remove` drops them.
-@Observable
 @MainActor
-final class SessionStore {
+final class SessionStore: ObservableObject {
     let repository: VaultRepository
-    private(set) var sessions: [TerminalSession] = []
-    var activeId: String?
+    @Published private(set) var sessions: [TerminalSession] = []
+    @Published var activeId: String?
     /// Whether the full-screen terminal is showing.
-    var terminalPresented = false
+    @Published var terminalPresented = false
     private var bridges: [String: SessionBridge] = [:]
+    private var sessionSubscriptions: [String: AnyCancellable] = [:]
 
     init(repository: VaultRepository) {
         self.repository = repository
@@ -271,6 +271,9 @@ final class SessionStore {
         let session = TerminalSession(origin: origin)
         let bridge = SessionBridge(session: session)
         bridges[session.id] = bridge
+        sessionSubscriptions[session.id] = session.objectWillChange.sink { [weak self] _ in
+            self?.objectWillChange.send()
+        }
         sessions.append(session)
         activeId = session.id
         terminalPresented = true
@@ -297,6 +300,7 @@ final class SessionStore {
         session.disconnect()
         sessions.removeAll { $0.id == session.id }
         bridges[session.id] = nil
+        sessionSubscriptions[session.id] = nil
         if activeId == session.id {
             activeId = sessions.last?.id
         }
@@ -314,6 +318,7 @@ final class SessionStore {
     func clearFinished() {
         for session in sessions where !session.isLive {
             bridges[session.id] = nil
+            sessionSubscriptions[session.id] = nil
         }
         sessions.removeAll { !$0.isLive }
         if let activeId, !sessions.contains(where: { $0.id == activeId }) {

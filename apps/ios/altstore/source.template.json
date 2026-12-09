@@ -27,7 +27,7 @@
           "downloadURL": "https://github.com/{repo}/releases/download/{tag}/{ipa_name}",
           "size": "{size}",
           "sha256": "{sha256}",
-          "minOSVersion": "17.0"
+          "minOSVersion": "16.6"
         }
       ],
       "appPermissions": {

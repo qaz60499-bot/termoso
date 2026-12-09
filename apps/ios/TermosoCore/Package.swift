@@ -7,7 +7,7 @@ import PackageDescription
 
 let package = Package(
     name: "TermosoCore",
-    platforms: [.iOS(.v17)],
+    platforms: [.iOS(.v16)],
     products: [
         .library(name: "TermosoCore", targets: ["TermosoCore"]),
     ],

@@ -4,7 +4,7 @@ import SwiftUI
 /// arrives with the account milestone; until then Cloud / Self-hosted only
 /// remember the choice and continue into the offline vault.
 struct WelcomeView: View {
-    @Environment(AppContainer.self) private var container
+    @EnvironmentObject private var container: AppContainer
     @State private var showSelfHosted = false
     @State private var selfHostedURL = ""
 

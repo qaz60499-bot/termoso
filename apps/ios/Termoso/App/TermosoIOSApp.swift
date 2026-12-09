@@ -3,18 +3,18 @@ import TermosoCore
 
 @main
 struct TermosoIOSApp: App {
-    @State private var container: AppContainer
+    @StateObject private var container: AppContainer
 
     init() {
         let launch = LaunchOptions.current
         initLogging(verbose: launch.verboseLogging)
-        _container = State(initialValue: AppContainer(launch: launch))
+        _container = StateObject(wrappedValue: AppContainer(launch: launch))
     }
 
     var body: some Scene {
         WindowGroup {
             RootView()
-                .environment(container)
+                .environmentObject(container)
         }
     }
 }

@@ -1,21 +1,20 @@
 import Foundation
-import Observation
+import Combine
 import TermosoCore
 
 /// Vault selection plus the address book of the selected vault. Re-reads
 /// from the core after every mutation — the store is local and fast.
-@Observable
 @MainActor
-final class VaultsModel {
+final class VaultsModel: ObservableObject {
     let repository: VaultRepository
 
-    private(set) var vaults: [VaultInfo] = []
-    private(set) var hosts: [HostItem] = []
-    private(set) var groups: [GroupItem] = []
-    private(set) var tags: [TagItem] = []
-    private(set) var error: String?
+    @Published private(set) var vaults: [VaultInfo] = []
+    @Published private(set) var hosts: [HostItem] = []
+    @Published private(set) var groups: [GroupItem] = []
+    @Published private(set) var tags: [TagItem] = []
+    @Published private(set) var error: String?
 
-    var selectedVaultId: String? {
+    @Published var selectedVaultId: String? {
         didSet { if oldValue != selectedVaultId { reloadAddressBook() } }
     }
 

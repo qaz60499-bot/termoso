@@ -6,8 +6,8 @@ import UIKit
 /// the extra-keys bar. One screen hosts every open session; switching tabs
 /// swaps the surface without touching the Rust sessions.
 struct TerminalScreen: View {
-    @Bindable var store: SessionStore
-    let settings: SettingsModel
+    @ObservedObject var store: SessionStore
+    @ObservedObject var settings: SettingsModel
     let uiTestMode: Bool
 
     @Environment(\.dismiss) private var dismiss
@@ -31,7 +31,7 @@ struct TerminalScreen: View {
                         .id(session.id)
                     stateOverlay(session)
                 } else {
-                    ContentUnavailableView("No sessions", systemImage: "terminal")
+                    UnavailableStateView(title: "No sessions", systemImage: "terminal")
                         .foregroundStyle(Theme.terminalText)
                 }
             }
@@ -78,17 +78,17 @@ struct TerminalScreen: View {
                 Button("Jump to bottom") { session.scrollToBottom() }
             }
         }
-        .onChange(of: store.active?.frameTick ?? 0) { _, _ in refreshSuggestions() }
-        .onChange(of: store.active?.id) { _, _ in
+        .onChange(of: store.active?.frameTick ?? 0) { _ in refreshSuggestions() }
+        .onChange(of: store.active?.id) { _ in
             suggestions = []
             mods.clear()
         }
-        .onChange(of: store.active?.bellTick ?? 0) { _, _ in
+        .onChange(of: store.active?.bellTick ?? 0) { _ in
             if settings.settings?.hapticFeedback ?? true {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
             }
         }
-        .onChange(of: store.active?.lastClipboard) { _, text in
+        .onChange(of: store.active?.lastClipboard) { text in
             if let text { UIPasteboard.general.string = text }
         }
         .onAppear {
