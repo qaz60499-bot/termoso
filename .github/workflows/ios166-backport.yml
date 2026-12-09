@@ -60,6 +60,10 @@ jobs:
           xcodegen --version
           xcrun --sdk iphoneos --show-sdk-version
 
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ios166-backport
+
       - name: Build Rust core and Swift package for device and simulator
         working-directory: apps/ios
         env:
@@ -87,7 +91,7 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/dd" \
             -resultBundlePath "$RUNNER_TEMP/Termoso.xcresult" \
             | tee "$RUNNER_TEMP/simulator-tests.log" | grep -E 'Test Case|Test Suite|error|failed|passed|\*\*' || true
-          grep -q '\*\* TEST EXECUTE SUCCEEDED \*\*' "$RUNNER_TEMP/simulator-tests.log"
+          grep -Fq '** TEST SUCCEEDED **' "$RUNNER_TEMP/simulator-tests.log"
 
       - name: Archive unsigned arm64 device app
         working-directory: apps/ios
