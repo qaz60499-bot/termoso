@@ -1,0 +1,145 @@
+name: Termoso iOS 16.6 backport IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: Branch or commit to build from this fork
+        required: true
+        type: string
+      expected_upstream_commit:
+        description: Expected upstream v0.11.9 commit
+        required: true
+        default: f4f49547bfa3a68fea7dd7b192b21603dd8f0293
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  ios-device-ipa:
+    name: iOS 16.6 device IPA + simulator tests
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.source_ref }}
+
+      - name: Confirm source base and patch targets
+        env:
+          EXPECTED_UPSTREAM_COMMIT: ${{ inputs.expected_upstream_commit }}
+        run: |
+          actual=$(git rev-parse HEAD^)
+          echo "source_ref=${GITHUB_REF}"
+          echo "source_commit=$(git rev-parse HEAD)"
+          echo "parent_commit=$actual"
+          if [ "$actual" != "$EXPECTED_UPSTREAM_COMMIT" ]; then
+            echo "::error::backport commit is not based directly on the expected upstream tag"
+            exit 1
+          fi
+          grep -q 'iOS: "16.6"' apps/ios/project.yml
+          grep -q 'IPHONEOS_DEPLOYMENT_TARGET: "16.6"' apps/ios/project.yml
+          grep -Fq 'platforms: [.iOS(.v16)]' apps/ios/TermosoCore/Package.swift
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios aarch64-apple-ios-sim
+
+      - name: Select Xcode 16 and install XcodeGen
+        run: |
+          xcode=$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)
+          test -n "$xcode"
+          sudo xcode-select -s "$xcode"
+          brew install xcodegen
+          xcodebuild -version
+          xcodegen --version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Build Rust core and Swift package for device and simulator
+        working-directory: apps/ios
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: "16.6"
+        run: ./build-core.sh --release --device --sim
+
+      - name: Generate Xcode project
+        working-directory: apps/ios
+        run: xcodegen generate
+
+      - name: Run iOS simulator tests
+        working-directory: apps/ios
+        run: |
+          set -o pipefail
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json,sys
+          devices=json.load(sys.stdin)["devices"]
+          picks=[(runtime,device) for runtime,items in devices.items() if "iOS" in runtime for device in items if device["name"].startswith("iPhone")]
+          picks.sort(key=lambda pair:(pair[0],pair[1]["name"]))
+          if not picks: raise SystemExit("no available iPhone simulator")
+          print(picks[-1][1]["udid"])
+          ')
+          xcodebuild test -project Termoso.xcodeproj -scheme Termoso \
+            -destination "platform=iOS Simulator,id=$udid" \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            -resultBundlePath "$RUNNER_TEMP/Termoso.xcresult" \
+            | tee "$RUNNER_TEMP/simulator-tests.log" | grep -E 'Test Case|Test Suite|error|failed|passed|\*\*' || true
+          grep -q '\*\* TEST EXECUTE SUCCEEDED \*\*' "$RUNNER_TEMP/simulator-tests.log"
+
+      - name: Archive unsigned arm64 device app
+        working-directory: apps/ios
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: "16.6"
+        run: |
+          set -o pipefail
+          xcodebuild archive -project Termoso.xcodeproj -scheme Termoso -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Termoso.xcarchive" \
+            -derivedDataPath "$RUNNER_TEMP/device-dd" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= \
+            | tee "$RUNNER_TEMP/archive.log" | grep -E 'error:|warning:|\*\*' || true
+          grep -q '\*\* ARCHIVE SUCCEEDED \*\*' "$RUNNER_TEMP/archive.log"
+
+      - name: Package and statically verify IPA
+        working-directory: apps/ios
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/Termoso.xcarchive/Products/Applications/Termoso.app"
+          test -d "$app"
+          bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
+          version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")
+          minos=$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$app/Info.plist")
+          test "$bundle" = "com.termoso.ios"
+          test "$version" = "0.11.9"
+          test "$minos" = "16.6"
+          mkdir -p out "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$app" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/apps/ios/out/termoso-0.11.9-ios16.6-unsigned.ipa" Payload)
+          ipa="$GITHUB_WORKSPACE/apps/ios/out/termoso-0.11.9-ios16.6-unsigned.ipa"
+          unzip -t "$ipa"
+          shasum -a 256 "$ipa"
+          xcrun vtool -show-build "$app/Termoso" | tee "$RUNNER_TEMP/main-build-version.txt"
+          grep -Eq 'minos[[:space:]]+16\.6([[:space:]]|$)' "$RUNNER_TEMP/main-build-version.txt"
+          python3 - "$app/Info.plist" "$ipa" "$RUNNER_TEMP/ipa-verification.json" "$GITHUB_SHA" <<'PY'
+          import hashlib,json,plistlib,sys,zipfile
+          info_path,ipa_path,out_path,commit=sys.argv[1:]
+          with open(info_path,'rb') as f: info=plistlib.load(f)
+          with zipfile.ZipFile(ipa_path) as z: bad=z.testzip()
+          if bad: raise SystemExit(f"corrupt IPA member: {bad}")
+          with open(ipa_path,'rb') as f: digest=hashlib.file_digest(f,'sha256').hexdigest()
+          result={"schema":"termoso-ios166-build/1","source_commit":commit,"bundle_id":info.get("CFBundleIdentifier"),"version":info.get("CFBundleShortVersionString"),"minimum_os":info.get("MinimumOSVersion"),"ipa_sha256":digest,"ipa_zip_integrity":"PASS","signature":"UNSIGNED_FOR_EXISTING_DEVICE_INSTALL_FLOW","simulator_tests":"PASS_REQUIRED_BY_WORKFLOW","device_install_verified":False,"original_app_runtime_verified":False,"release_status":"BUILT_UNSIGNED_STATIC_CHECKS_ONLY"}
+          if result["bundle_id"]!="com.termoso.ios" or result["version"]!="0.11.9" or result["minimum_os"]!="16.6": raise SystemExit(f"unexpected build identity: {result}")
+          with open(out_path,'w',encoding='utf-8') as f: json.dump(result,f,indent=2); f.write("\n")
+          print(json.dumps(result,indent=2))
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: termoso-ios166-backport-${{ github.run_number }}
+          path: |
+            apps/ios/out/*.ipa
+            ${{ runner.temp }}/ipa-verification.json
+            ${{ runner.temp }}/main-build-version.txt
+            ${{ runner.temp }}/simulator-tests.log
+            ${{ runner.temp }}/archive.log
+            ${{ runner.temp }}/Termoso.xcresult
+          if-no-files-found: error
+          retention-days: 14
