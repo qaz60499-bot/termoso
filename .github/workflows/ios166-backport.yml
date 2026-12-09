@@ -62,7 +62,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          key: ios166-backport
+          key: termoso-ios166-backport
 
       - name: Build Rust core and Swift package for device and simulator
         working-directory: apps/ios
