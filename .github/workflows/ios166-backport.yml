@@ -27,13 +27,16 @@ jobs:
           ref: ${{ inputs.source_ref }}
 
       - name: Confirm source base and patch targets
+        id: source
         env:
           EXPECTED_UPSTREAM_COMMIT: ${{ inputs.expected_upstream_commit }}
         run: |
           actual=$(git rev-parse HEAD^)
           echo "source_ref=${GITHUB_REF}"
-          echo "source_commit=$(git rev-parse HEAD)"
+          source_commit=$(git rev-parse HEAD)
+          echo "source_commit=$source_commit"
           echo "parent_commit=$actual"
+          echo "commit=$source_commit" >> "$GITHUB_OUTPUT"
           if [ "$actual" != "$EXPECTED_UPSTREAM_COMMIT" ]; then
             echo "::error::backport commit is not based directly on the expected upstream tag"
             exit 1
@@ -118,7 +121,7 @@ jobs:
           shasum -a 256 "$ipa"
           xcrun vtool -show-build "$app/Termoso" | tee "$RUNNER_TEMP/main-build-version.txt"
           grep -Eq 'minos[[:space:]]+16\.6([[:space:]]|$)' "$RUNNER_TEMP/main-build-version.txt"
-          python3 - "$app/Info.plist" "$ipa" "$RUNNER_TEMP/ipa-verification.json" "$GITHUB_SHA" <<'PY'
+          python3 - "$app/Info.plist" "$ipa" "$RUNNER_TEMP/ipa-verification.json" "${{ steps.source.outputs.commit }}" <<'PY'
           import hashlib,json,plistlib,sys,zipfile
           info_path,ipa_path,out_path,commit=sys.argv[1:]
           with open(info_path,'rb') as f: info=plistlib.load(f)
