@@ -19,7 +19,7 @@ permissions:
 jobs:
   ios-device-ipa:
     name: iOS 16.6 device IPA + simulator tests
-    runs-on: xcode-27
+    runs-on: macos-15-intel
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
@@ -50,9 +50,9 @@ jobs:
         with:
           targets: aarch64-apple-ios aarch64-apple-ios-sim
 
-      - name: Select Xcode 27 and install XcodeGen
+      - name: Select Xcode 16.4 on Intel macOS runner and install XcodeGen
         run: |
-          xcode=$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)
+          xcode=$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)
           test -n "$xcode"
           sudo xcode-select -s "$xcode"
           brew install xcodegen
